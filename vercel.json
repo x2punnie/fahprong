@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["sin1"],
+  "schedules": {
+    "line-daily-alert": {
+      "schedule": "0 18 * * *",
+      "timezone": "Asia/Bangkok",
+      "path": "/api/line-daily-alert",
+      "requestMethod": "GET"
+    }
+  }
+}
