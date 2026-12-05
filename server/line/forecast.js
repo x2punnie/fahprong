@@ -4,6 +4,10 @@ import { fetchStations, nearestStation } from '../../src/api/air4thai.js'
 import { fetchAirQuality } from '../../src/api/airQuality.js'
 import { fetchWeather } from '../../src/api/weather.js'
 import { pickPmReading } from '../../src/logic/pmReading.js'
+import { trustExtraCertificates } from './extraCa.js'
+
+// เว็บ Air4Thai ส่งใบรับรองไม่ครบ → เพิ่มใบที่ขาดก่อน ไม่งั้นบนเซิร์ฟเวอร์ดึงค่าฝุ่นวัดจริงไม่ได้ (ดู extraCa.js)
+trustExtraCertificates()
 
 const REQUEST_TIMEOUT_MS = 8000
 // ค่าฝุ่นโหลดไม่ได้ → ไม่มีค่า (ไม่ใช้ตัวเลขตัวอย่าง) เหมือนหน้าเว็บ
