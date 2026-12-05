@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#faf8f2" />
+    <script>
+      // ตั้งโหมดมืด/สว่างก่อนหน้าเว็บแสดง เพื่อไม่ให้หน้าจอกะพริบสีผิด
+      // ถ้าผู้ใช้เคยเลือกไว้ ใช้ตามที่เลือก ถ้าไม่เคย ใช้ตามการตั้งค่าของเครื่อง
+      ;(function () {
+        try {
+          var saved = localStorage.getItem('fahprong-theme')
+          var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
+          if (dark) document.documentElement.classList.add('dark')
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#0a1411' : '#faf8f2')
+        } catch (error) {}
+      })()
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap"
+    />
+    <title>ฟ้าโปร่ง (FahProng)</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

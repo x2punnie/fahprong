@@ -1,0 +1,587 @@
+@import "tailwindcss";
+
+/* โหมดมืดเปิดด้วย class "dark" ที่ <html> (ผู้ใช้กดสลับเองได้) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand: #15803d;
+  --color-brand-dark: #166534;
+  --color-cream: #faf8f2;
+}
+
+/* สีตามความหมาย — ค่าจริงเปลี่ยนตามโหมด (ดู :root และ .dark ด้านล่าง) */
+/* จังหวะการเคลื่อนไหวเดียวกันทั้งแอป: เข้า = เริ่มเร็วแล้วค่อยๆ หยุด / ออก = เร่งออก (สั้นกว่าตอนเข้า) / สปริง = เด้งเกินนิดเดียว */
+:root {
+  --motion-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --motion-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --motion-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-on-accent: var(--on-accent);
+  --color-good-soft: var(--good-soft);
+  --color-good-ink: var(--good-ink);
+  --color-good-line: var(--good-line);
+  --color-watch-soft: var(--watch-soft);
+  --color-watch-ink: var(--watch-ink);
+  --color-watch-line: var(--watch-line);
+  --color-bad-soft: var(--bad-soft);
+  --color-bad-ink: var(--bad-ink);
+  --color-bad-line: var(--bad-line);
+}
+
+/* โหมดสว่าง: พื้นครีม + เขียว ตามโจทย์ — การ์ดเป็นกระจกใส (liquid glass) วางบนแสงสีนุ่มๆ */
+:root {
+  color-scheme: light;
+  --page: #faf8f2;
+  --surface: rgb(255 255 255 / 0.6);
+  --surface-2: rgb(41 37 36 / 0.05);
+  --ink: #1c1917;
+  --muted: #57534e;
+  --line: rgb(68 64 60 / 0.13);
+  --line-strong: rgb(68 64 60 / 0.38);
+  --accent: #15803d;
+  --accent-strong: #166534;
+  --on-accent: #ffffff;
+  --good-soft: rgb(220 252 231 / 0.7);
+  --good-ink: #14532d;
+  --good-line: #15803d;
+  --watch-soft: rgb(254 243 199 / 0.75);
+  --watch-ink: #451a03;
+  --watch-line: #f59e0b;
+  --bad-soft: rgb(254 226 226 / 0.75);
+  --bad-ink: #7f1d1d;
+  --bad-line: #b91c1c;
+  --glass-bg: rgb(255 255 255 / 0.5);
+  --glass-shadow: 0 18px 44px -24px rgb(41 37 36 / 0.32);
+  --card-shadow: 0 1px 2px rgb(41 37 36 / 0.04), 0 14px 34px -22px rgb(41 37 36 / 0.3);
+  --rim: rgb(255 255 255 / 0.95);
+  --rim-soft: rgb(255 255 255 / 0.45);
+  --sheen: rgb(255 255 255 / 0.55);
+  --blob-1: rgb(134 239 172 / 0.42);
+  --blob-2: rgb(125 211 252 / 0.32);
+  --blob-3: rgb(253 186 116 / 0.34);
+}
+
+/* โหมดมืด: ท้องฟ้าก่อนรุ่งสางเหนือทุ่งนา */
+.dark {
+  color-scheme: dark;
+  --page: #06100d;
+  --surface: rgb(255 255 255 / 0.055);
+  --surface-2: rgb(255 255 255 / 0.09);
+  --ink: #f1f5f0;
+  --muted: #a9b8af;
+  --line: rgb(255 255 255 / 0.1);
+  --line-strong: rgb(255 255 255 / 0.3);
+  --accent: #4ade80;
+  --accent-strong: #86efac;
+  --on-accent: #052e16;
+  --good-soft: rgb(74 222 128 / 0.1);
+  --good-ink: #bbf7d0;
+  --good-line: #22c55e;
+  --watch-soft: rgb(251 191 36 / 0.1);
+  --watch-ink: #fde68a;
+  --watch-line: #f59e0b;
+  --bad-soft: rgb(248 113 113 / 0.1);
+  --bad-ink: #fecaca;
+  --bad-line: #ef4444;
+  --glass-bg: rgb(14 26 22 / 0.5);
+  --glass-shadow: 0 24px 60px -30px rgb(0 0 0 / 0.9);
+  --card-shadow: 0 18px 40px -26px rgb(0 0 0 / 0.85);
+  --rim: rgb(255 255 255 / 0.3);
+  --rim-soft: rgb(255 255 255 / 0.07);
+  --sheen: rgb(255 255 255 / 0.05);
+  --blob-1: rgb(16 185 129 / 0.2);
+  --blob-2: rgb(56 189 248 / 0.12);
+  --blob-3: rgb(251 146 60 / 0.11);
+}
+
+@layer base {
+  html {
+    /* 100% = 16px (ตามค่าเครื่อง ขยายตามได้ถ้าผู้ใช้ตั้งตัวอักษรให้ใหญ่ขึ้น)
+       ตัวหนังสือที่ต้องอ่านหลักๆ ใช้ text-lg = 18px */
+    font-size: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-page font-sans text-ink antialiased;
+  }
+
+  /* กรอบโฟกัสชัดเจน สำหรับผู้ใช้คีย์บอร์ด */
+  :focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* ปุ่มยุบลงเร็วตอนกด แล้วเด้งกลับแบบสปริงตอนปล่อย ให้รู้สึกว่ากดติด */
+  button {
+    transition:
+      color 200ms ease,
+      background-color 200ms ease,
+      border-color 200ms ease,
+      opacity 200ms ease,
+      transform 420ms var(--motion-spring);
+  }
+
+  button:not(:disabled):active {
+    transform: scale(0.96);
+    transition-duration: 200ms, 200ms, 200ms, 200ms, 90ms;
+    transition-timing-function: ease, ease, ease, ease, var(--motion-out);
+  }
+
+  /* หัวข้อที่รับโฟกัสหลังเปลี่ยนหน้า (ให้โปรแกรมอ่านหน้าจออ่านต่อ) ไม่ใช่ปุ่ม จึงไม่ต้องมีกรอบ */
+  [tabindex="-1"]:focus {
+    outline: none;
+  }
+}
+
+@layer components {
+  /* แสงสีนุ่มๆ ด้านหลังทั้งหน้า — ให้กระจกมีสีให้มองทะลุ (อยู่นิ่ง ไม่ขยับ) */
+  .page-glow {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(38rem 28rem at 88% -6%, var(--blob-3), transparent 66%),
+      radial-gradient(34rem 30rem at -12% 28%, var(--blob-1), transparent 66%),
+      radial-gradient(38rem 30rem at 112% 72%, var(--blob-2), transparent 66%),
+      radial-gradient(30rem 24rem at 18% 112%, var(--blob-1), transparent 66%);
+  }
+
+  /* การ์ดกระจก (liquid glass): พื้นโปร่ง + เงาสะท้อนด้านบน + ขอบรับแสง
+     ไม่ใส่ blur เพราะด้านหลังเป็นแสงนิ่งอยู่แล้ว (เบลอแล้วหน้าตาเหมือนเดิม แต่มือถือรุ่นเก่าจะกระตุก) */
+  .glass-card {
+    position: relative;
+    background: linear-gradient(180deg, var(--sheen), transparent 42%), var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--card-shadow);
+  }
+
+  /* กระจกฝ้าแท้ (มี blur) — ใช้เฉพาะชั้นที่เนื้อหาเลื่อนผ่านด้านใต้: เมนู แถบหัว หน้าต่างเลือกพื้นที่ */
+  .glass {
+    position: relative;
+    background: linear-gradient(180deg, var(--sheen), transparent 50%), var(--glass-bg);
+    border: 1px solid var(--line);
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+  }
+
+  /* ขอบรับแสง: สว่างมุมซ้ายบน จางลงตรงกลาง แล้วสะท้อนอีกทีมุมขวาล่าง */
+  .glass::after,
+  .glass-card::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(155deg, var(--rim), transparent 30%, transparent 72%, var(--rim-soft));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+
+  /* เปลี่ยนหน้า: หน้าใหม่เลื่อนเข้าตามทิศของเมนู (กดเมนูทางขวา = เข้าจากขวา) / ข้อมูลโหลดเสร็จ = ลอยขึ้นเบาๆ
+     (ท่าออกของหน้าเก่าอยู่ใน usePageNavigation) */
+  .route-enter {
+    animation: route-enter 360ms var(--motion-out) both;
+  }
+
+  .route-enter[data-direction="forward"] {
+    --route-x: 2.5rem;
+    --route-y: 0px;
+  }
+
+  .route-enter[data-direction="back"] {
+    --route-x: -2.5rem;
+    --route-y: 0px;
+  }
+
+  /* แถบสีของเมนูที่เลือก เลื่อนไปหาเมนูใหม่ */
+  .nav-pill {
+    transition:
+      transform 420ms var(--motion-out),
+      width 420ms var(--motion-out);
+  }
+
+  /* ตัวหนังสือเมนูใหม่เปลี่ยนเป็นสีขาวตอนแถบสีใกล้ถึง (ไม่ขาวบนพื้นกระจกก่อนแถบมา) */
+  .nav-item[aria-current="page"] {
+    transition-delay: 120ms, 120ms, 120ms, 120ms, 0ms;
+  }
+
+  .nav-icon-pop {
+    animation: icon-pop 480ms var(--motion-spring) both;
+  }
+
+  /* หน้าต่างเลือกพื้นที่: ฉากหลังค่อยๆ มืด + แผ่นเลื่อนขึ้นจากขอบล่าง (จอกว้าง: ขยายขึ้นกลางจอ)
+     ปิด: เร็วกว่าตอนเปิด — ความยาว 220ms ต้องตรงกับ SHEET_EXIT_MS ใน LocationBar */
+  .sheet-scrim {
+    animation: fade-in 260ms ease-out both;
+  }
+
+  .sheet-panel {
+    animation: sheet-in 420ms var(--motion-out) both;
+  }
+
+  .sheet-scrim[data-closing="true"] {
+    animation: fade-out 220ms var(--motion-in) both;
+  }
+
+  .sheet-scrim[data-closing="true"] .sheet-panel {
+    animation: sheet-out 220ms var(--motion-in) both;
+  }
+
+  @media (min-width: 48rem) {
+    .sheet-panel {
+      animation-name: dialog-in;
+      animation-duration: 300ms;
+    }
+
+    .sheet-scrim[data-closing="true"] .sheet-panel {
+      animation-name: dialog-out;
+    }
+  }
+
+  /* เนื้อหาในหน้าที่เปลี่ยน (เช่น ผลวางแผนเมื่อเปลี่ยนพืช) ค่อยๆ ปรากฏ */
+  .page-enter {
+    animation: page-enter 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  .pop-in {
+    animation: pop-in 220ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  }
+
+  /* ลำดับการปรากฏบนฉากท้องฟ้าหน้าหลัก (ช่วงเดียวของแอปที่มีจังหวะตอนเปิด) */
+  .rise {
+    animation: rise 720ms cubic-bezier(0.2, 0.7, 0.2, 1) var(--rise-delay, 0ms) both;
+  }
+
+  /* กางออก/หุบลงแบบนุ่ม (ใช้กับ "ดูวิธีทำ") — ชื่อไม่ใช้ "collapse" เพราะชนกับคลาสของ Tailwind */
+  .expander {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 300ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .expander[data-open="true"] {
+    grid-template-rows: 1fr;
+  }
+
+  .expander > * {
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  /* ---------- ฉากท้องฟ้าวันนี้ (หน้าหลัก) ----------
+     สีฟ้าตามสภาพอากาศจริง / หมอกหนาตามค่าฝุ่น PM2.5 / ขอบล่างเป็นต้นข้าว */
+  .sky {
+    --sky-top: #9dd1f3;
+    --sky-bottom: #f6efdf;
+    --sun-core: #fff7dc;
+    --sun-glow: rgb(255 190 90 / 0.6);
+    --sun-opacity: 1;
+    --cloud: rgb(255 255 255 / 0.95);
+    --stalk: rgb(21 128 61 / 0.32);
+    --haze: #c4a979;
+    --rain-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='96'%3E%3Cg stroke='%23475569' stroke-width='1.6' stroke-linecap='round' opacity='0.55'%3E%3Cline x1='9' y1='4' x2='6' y2='22'/%3E%3Cline x1='41' y1='28' x2='38' y2='46'/%3E%3Cline x1='25' y1='58' x2='22' y2='76'/%3E%3Cline x1='57' y1='70' x2='54' y2='88'/%3E%3C/g%3E%3C/svg%3E");
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+
+  .sky[data-sky="cloudy"] {
+    --sky-top: #c2cdd6;
+    --sky-bottom: #f2eee5;
+    --sun-opacity: 0.45;
+  }
+
+  .sky[data-sky="rain"] {
+    --sky-top: #9eacb8;
+    --sky-bottom: #e2e5e4;
+    --sun-opacity: 0;
+    --cloud: rgb(241 244 246 / 0.9);
+  }
+
+  .dark .sky {
+    --sky-top: #0b1c2b;
+    --sky-bottom: #0d2119;
+    --sun-core: #ffe0b8;
+    --sun-glow: rgb(255 118 64 / 0.55);
+    --cloud: rgb(255 255 255 / 0.07);
+    --stalk: rgb(74 222 128 / 0.17);
+    --haze: #7d5d3a;
+    --rain-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='96'%3E%3Cg stroke='%23cfe3f0' stroke-width='1.6' stroke-linecap='round' opacity='0.4'%3E%3Cline x1='9' y1='4' x2='6' y2='22'/%3E%3Cline x1='41' y1='28' x2='38' y2='46'/%3E%3Cline x1='25' y1='58' x2='22' y2='76'/%3E%3Cline x1='57' y1='70' x2='54' y2='88'/%3E%3C/g%3E%3C/svg%3E");
+  }
+
+  .dark .sky[data-sky="cloudy"] {
+    --sky-top: #121c23;
+    --sky-bottom: #0e1914;
+    --sun-opacity: 0.35;
+  }
+
+  .dark .sky[data-sky="rain"] {
+    --sky-top: #0f1820;
+    --sky-bottom: #0b1410;
+    --sun-opacity: 0;
+    --cloud: rgb(255 255 255 / 0.06);
+  }
+
+  /* โหมดมืด: เงาจางๆ ใต้ตัวหนังสือบนฉาก กันอ่านยากเมื่อมีแสงหรือหมอกอยู่ด้านหลัง */
+  .dark .sky-text {
+    text-shadow: 0 1px 14px rgb(0 0 0 / 0.5);
+  }
+
+  .sky-bg {
+    position: absolute;
+    inset: 0;
+    z-index: -6;
+    background: linear-gradient(180deg, var(--sky-top), var(--sky-bottom));
+  }
+
+  .sky-sun {
+    position: absolute;
+    z-index: -5;
+    border-radius: 9999px;
+    opacity: var(--sun-opacity);
+    pointer-events: none;
+  }
+
+  .sky-sun::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(circle, var(--sun-core) 0 13%, var(--sun-glow) 29%, transparent 66%);
+    animation:
+      sun-rise 1.8s cubic-bezier(0.2, 0.7, 0.2, 1) both,
+      sun-breathe 9s ease-in-out 1.8s infinite alternate;
+  }
+
+  .sky-cloud {
+    position: absolute;
+    z-index: -4;
+    left: 0;
+    width: 38%;
+    aspect-ratio: 3 / 1;
+    /* ก้อนเมฆ 3 ก้อนย่อย — รัศมีอยู่ในกรอบทั้งหมด จะได้ไม่โดนตัดขอบเป็นเส้นตรง */
+    background:
+      radial-gradient(22% 40% at 28% 58%, var(--cloud) 0 30%, transparent 100%),
+      radial-gradient(27% 46% at 52% 50%, var(--cloud) 0 30%, transparent 100%),
+      radial-gradient(20% 36% at 76% 60%, var(--cloud) 0 30%, transparent 100%);
+    animation: cloud-drift var(--duration, 90s) linear var(--delay, 0s) infinite;
+    will-change: transform;
+  }
+
+  .sky-field {
+    position: absolute;
+    left: -6%;
+    right: -6%;
+    bottom: 0;
+    height: 36%;
+    z-index: -3;
+    background: repeating-linear-gradient(90deg, var(--stalk) 0 2px, transparent 2px 11px);
+    -webkit-mask-image: linear-gradient(to top, black, transparent);
+    mask-image: linear-gradient(to top, black, transparent);
+    transform-origin: bottom;
+    animation: field-sway 7s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+
+  .sky-rain {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -96px;
+    height: calc(100% + 96px);
+    z-index: -2;
+    background-image: var(--rain-tile);
+    background-size: 64px 96px;
+    animation: rain-fall 0.32s linear infinite;
+    will-change: transform;
+  }
+
+  .sky-haze {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(0deg, var(--haze) 0%, color-mix(in srgb, var(--haze) 65%, transparent) 50%, transparent 100%);
+    opacity: var(--haze-level, 0);
+    animation: haze-in 2.4s ease-out 0.3s both;
+    pointer-events: none;
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes route-enter {
+  from {
+    opacity: 0;
+    transform: translate(var(--route-x, 0px), var(--route-y, 10px));
+  }
+}
+
+@keyframes icon-pop {
+  from {
+    transform: scale(0.6);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(1rem) scale(0.96);
+  }
+}
+
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.97);
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes sun-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14%) scale(0.86);
+  }
+}
+
+@keyframes sun-breathe {
+  to {
+    transform: scale(1.05);
+  }
+}
+
+@keyframes cloud-drift {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(270%);
+  }
+}
+
+@keyframes field-sway {
+  from {
+    transform: skewX(-2.5deg);
+  }
+  to {
+    transform: skewX(2.5deg);
+  }
+}
+
+@keyframes rain-fall {
+  to {
+    transform: translateY(96px);
+  }
+}
+
+@keyframes haze-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes gauge-slide {
+  from {
+    transform: translateX(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* แผนที่ฝุ่น: จังหวัดค่อยๆ ลงสีไล่จากเหนือลงใต้ เมื่อข้อมูลมาถึง */
+.province-fill {
+  transition: fill 700ms ease var(--fill-delay, 0ms), stroke 160ms ease, stroke-width 160ms ease;
+}
+
+/* ตัวชี้ค่าฝุ่นเลื่อนจากซ้ายสุดไปหาค่าจริง */
+.gauge-marker {
+  animation: gauge-slide 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s both;
+}
+
+/* สลับโหมดมืด/สว่าง: สีใหม่ขยายเป็นวงกลมออกจากสวิตช์ (จุดศูนย์กลาง/รัศมีตั้งใน useTheme) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  animation: theme-reveal 560ms var(--motion-in-out) both;
+}
+
+/* ระหว่างท่าเปลี่ยนสี ยังกดปุ่มอื่นต่อได้ทันที */
+::view-transition {
+  pointer-events: none;
+}
+
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0px at var(--reveal-x, 50%) var(--reveal-y, 0px));
+  }
+  to {
+    clip-path: circle(var(--reveal-r, 150vmax) at var(--reveal-x, 50%) var(--reveal-y, 0px));
+  }
+}
