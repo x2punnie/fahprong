@@ -1,4 +1,4 @@
-# push ขึ้น main แล้ว GitHub จะ build และอัปเดตเว็บที่ https://crackdiwa.github.io/fahprong/ ให้เอง
+# push ขึ้น main แล้ว GitHub จะ build และอัปเดตเว็บที่ https://x2punnie.github.io/fahprong/ ให้เอง
 name: Deploy to GitHub Pages
 
 on:
