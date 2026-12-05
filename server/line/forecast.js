@@ -4,10 +4,12 @@ import { fetchStations, nearestStation } from '../../src/api/air4thai.js'
 import { fetchAirQuality } from '../../src/api/airQuality.js'
 import { fetchWeather } from '../../src/api/weather.js'
 import { pickPmReading } from '../../src/logic/pmReading.js'
-import { trustExtraCertificates } from './extraCa.js'
+import { isMissingIssuerError, learnMissingIssuer, trustExtraCertificates } from './extraCa.js'
 
 // เว็บ Air4Thai ส่งใบรับรองไม่ครบ → เพิ่มใบที่ขาดก่อน ไม่งั้นบนเซิร์ฟเวอร์ดึงค่าฝุ่นวัดจริงไม่ได้ (ดู extraCa.js)
 trustExtraCertificates()
+// ต้องตรงกับโดเมนใน AIR4THAI_URL (src/api/air4thai.js)
+const AIR4THAI_HOST = 'air4thai.com'
 
 const REQUEST_TIMEOUT_MS = 8000
 // ค่าฝุ่นโหลดไม่ได้ → ไม่มีค่า (ไม่ใช้ตัวเลขตัวอย่าง) เหมือนหน้าเว็บ
@@ -22,7 +24,7 @@ export async function loadForecast(lat, lon, { withStations = false } = {}) {
   const [weather, air, stations] = await Promise.allSettled([
     fetchWeather(lat, lon, { signal }),
     fetchAirQuality(lat, lon, { signal }),
-    withStations ? fetchStations({ signal }) : Promise.resolve(null),
+    withStations ? fetchStationsTrusted({ signal }) : Promise.resolve(null),
   ])
 
   if (weather.status === 'rejected') throw weather.reason
@@ -41,6 +43,16 @@ export async function loadForecast(lat, lon, { withStations = false } = {}) {
   }
 
   return { weather: weather.value, air: airValue, reading }
+}
+
+/** ดึงสถานี Air4Thai — ถ้าพังเพราะเว็บส่งใบรับรองตัวกลางไม่ครบ จะหาใบที่ขาดเองแล้วลองใหม่ 1 ครั้ง */
+async function fetchStationsTrusted(options) {
+  try {
+    return await fetchStations(options)
+  } catch (error) {
+    if (!isMissingIssuerError(error) || !(await learnMissingIssuer(AIR4THAI_HOST))) throw error
+    return fetchStations(options)
+  }
 }
 
 /** ค่าฝุ่นพยากรณ์ของวันที่ date (ตัวเลขเดียวกับในปฏิทิน) หรือ null */

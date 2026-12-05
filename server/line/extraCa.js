@@ -9,8 +9,10 @@
 // ใบสองใบนี้เป็นใบสาธารณะ ตรวจลายเซ็นครบทุกชั้นแล้วเมื่อ 5 ธ.ค. 2026
 // Node ยังต้องต่อสายให้ถึง ISRG Root X1 เองทุกครั้ง ใบสองใบนี้จึงไม่ได้ทำให้เชื่อเว็บอื่นมั่วๆ
 //
-// ถ้าวันหนึ่ง Air4Thai ต่ออายุใบแล้ว Let's Encrypt ใช้ใบตัวกลางตัวอื่น (เช่น YR2) จะกลับไปดึงไม่ได้อีก
-// บอทยังทำงานต่อได้ (ใช้ค่าประมาณ) และใน log จะขึ้น "ดึงค่าฝุ่น (Air4Thai) ไม่สำเร็จ"
+// ถ้าวันหนึ่ง Air4Thai ต่ออายุใบแล้ว Let's Encrypt ใช้ใบตัวกลางตัวอื่น (เช่น YR2) → learnMissingIssuer() ข้างล่าง
+// จะหาใบที่ขาดเองจากลิงก์ "CA Issuers" ในใบรับรองของเว็บ ตรวจลายเซ็นแล้วค่อยเพิ่ม
+// ถ้าหาไม่ได้ บอทยังทำงานต่อได้ (ใช้ค่าประมาณ) และใน log จะขึ้น "ดึงค่าฝุ่น (Air4Thai) ไม่สำเร็จ"
+import { X509Certificate } from 'node:crypto'
 import tls from 'node:tls'
 
 // Let's Encrypt YR1 — หมดอายุ 2 ก.ย. 2028
@@ -95,10 +97,116 @@ export function trustExtraCertificates() {
     return
   }
   try {
-    const current = tls.getCACertificates('default')
-    const missing = EXTRA_CERTIFICATES.filter((pem) => !current.includes(pem))
-    if (missing.length) tls.setDefaultCACertificates([...current, ...missing])
+    addTrusted(EXTRA_CERTIFICATES)
   } catch (error) {
     console.warn('เพิ่มใบรับรองไม่สำเร็จ — ค่าฝุ่นจาก Air4Thai อาจดึงไม่ได้', error)
   }
+}
+
+function addTrusted(pems) {
+  const current = tls.getCACertificates('default')
+  const missing = pems.filter((pem) => !current.includes(pem))
+  if (missing.length) tls.setDefaultCACertificates([...current, ...missing])
+}
+
+// ---------- หาใบตัวกลางที่ขาดเอง (เผื่อ Let's Encrypt เปลี่ยนใบตัวกลาง) ----------
+
+const MISSING_ISSUER_CODES = new Set([
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'UNABLE_TO_GET_ISSUER_CERT',
+])
+const STEP_TIMEOUT_MS = 5000
+const MAX_CERT_BYTES = 16 * 1024
+const MAX_HOPS = 3
+// หาไม่สำเร็จ → เว้นไว้ 10 นาทีค่อยลองใหม่ (ไม่ยิงซ้ำทุกครั้งที่มีคนกดเมนู)
+const RETRY_AFTER_FAIL_MS = 10 * 60 * 1000
+
+let learning = null
+let lastFailedAt = 0
+
+/** error ของ fetch ที่เกิดจาก "เว็บส่งใบรับรองตัวกลางมาไม่ครบ" ไหม */
+export function isMissingIssuerError(error) {
+  return MISSING_ISSUER_CODES.has(error?.cause?.code ?? error?.code)
+}
+
+/**
+ * หาใบตัวกลางที่เว็บ host ไม่ได้ส่งมา แล้วเพิ่มเข้าชุดใบที่เชื่อถือ
+ * เพิ่มเฉพาะใบที่ตรวจแล้วว่า (1) เซ็นใบก่อนหน้าจริง (2) เป็นใบ CA ที่ยังไม่หมดอายุ
+ * (3) ต่อสายไปถึงใบที่เชื่อถืออยู่แล้วได้ — ใบรากแปลกหน้า (เซ็นตัวเอง) ไม่เพิ่มเด็ดขาด
+ * @returns {Promise<boolean>} true = เพิ่มใบใหม่แล้ว ลองดึงใหม่ได้
+ */
+export function learnMissingIssuer(host) {
+  if (learning) return learning
+  if (Date.now() - lastFailedAt < RETRY_AFTER_FAIL_MS) return Promise.resolve(false)
+  learning = findMissingIssuers(host)
+    .then((certs) => {
+      addTrusted(certs.map((cert) => cert.toString()))
+      console.info(`เพิ่มใบรับรองตัวกลางของ ${host}:`, certs.map((cert) => cert.subject.replace(/\n/g, ', ')).join(' | '))
+      return true
+    })
+    .catch((error) => {
+      lastFailedAt = Date.now()
+      console.warn(`หาใบรับรองตัวกลางของ ${host} ไม่สำเร็จ:`, error.message)
+      return false
+    })
+    .finally(() => {
+      learning = null
+    })
+  return learning
+}
+
+async function findMissingIssuers(host) {
+  if (typeof tls.setDefaultCACertificates !== 'function' || typeof tls.getCACertificates !== 'function') {
+    throw new Error(`Node ${process.version} เพิ่มใบรับรองไม่ได้`)
+  }
+  const trusted = tls.getCACertificates('default').map((pem) => new X509Certificate(pem))
+  const signedByTrusted = (cert) => trusted.some((ca) => ca.subject === cert.issuer && cert.verify(ca.publicKey))
+
+  let current = await readServerCertificate(host)
+  const found = []
+  for (let hop = 0; hop < MAX_HOPS; hop += 1) {
+    if (signedByTrusted(current)) {
+      if (!found.length) throw new Error('ใบตัวกลางที่ต้องใช้มีอยู่แล้ว แต่ยังต่อไม่ผ่าน (ปัญหาอื่น)')
+      return found
+    }
+    const url = /CA Issuers - URI:(https?:\/\/\S+)/.exec(current.infoAccess ?? '')?.[1]
+    if (!url) throw new Error('ใบรับรองไม่มีลิงก์ CA Issuers')
+    const issuer = await downloadCertificate(url)
+    if (issuer.subject !== current.issuer || !current.verify(issuer.publicKey)) {
+      throw new Error(`ใบจาก ${url} ไม่ได้เซ็นใบก่อนหน้า`)
+    }
+    if (!issuer.ca) throw new Error(`ใบจาก ${url} ไม่ใช่ใบ CA`)
+    if (issuer.subject === issuer.issuer) throw new Error(`ใบจาก ${url} เป็นใบรากที่ไม่รู้จัก — ไม่เพิ่ม`)
+    const now = Date.now()
+    if (!(Date.parse(issuer.validFrom) <= now && now <= Date.parse(issuer.validTo))) {
+      throw new Error(`ใบจาก ${url} หมดอายุหรือยังไม่เริ่มใช้`)
+    }
+    found.push(issuer)
+    current = issuer
+  }
+  throw new Error('สายใบรับรองยาวเกินไป')
+}
+
+/** อ่านใบรับรองของเว็บ (แค่อ่านใบ ไม่ส่งข้อมูลอะไรไป) */
+function readServerCertificate(host) {
+  return new Promise((resolve, reject) => {
+    const socket = tls.connect({ host, port: 443, servername: host, rejectUnauthorized: false })
+    socket.setTimeout(STEP_TIMEOUT_MS, () => socket.destroy(new Error(`ต่อ ${host} ไม่ทันเวลา`)))
+    socket.once('secureConnect', () => {
+      const cert = socket.getPeerX509Certificate()
+      socket.destroy()
+      if (cert) resolve(cert)
+      else reject(new Error(`${host} ไม่ส่งใบรับรองมา`))
+    })
+    socket.once('error', reject)
+  })
+}
+
+async function downloadCertificate(url) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(STEP_TIMEOUT_MS) })
+  if (!response.ok) throw new Error(`โหลด ${url} ไม่ได้ (HTTP ${response.status})`)
+  const bytes = Buffer.from(await response.arrayBuffer())
+  if (!bytes.length || bytes.length > MAX_CERT_BYTES) throw new Error(`ไฟล์จาก ${url} ขนาดผิดปกติ`)
+  return new X509Certificate(bytes)
 }
