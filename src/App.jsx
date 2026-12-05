@@ -1,5 +1,6 @@
 import { ListFilter, LoaderCircle, MapPin } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { nearestStation } from './api/air4thai.js'
 import BottomNav from './components/BottomNav.jsx'
 import BrandMark from './components/BrandMark.jsx'
 import { CONTENT_WIDTH } from './components/layout.js'
@@ -7,6 +8,7 @@ import LocationBar from './components/LocationBar.jsx'
 import OfflineBanner from './components/OfflineBanner.jsx'
 import ThemeToggle from './components/ThemeToggle.jsx'
 import TopNav from './components/TopNav.jsx'
+import { useAirStations } from './hooks/useAirStations.js'
 import { useForecast } from './hooks/useForecast.js'
 import { useLocation } from './hooks/useLocation.js'
 import { usePageNavigation } from './hooks/usePageNavigation.js'
@@ -25,6 +27,12 @@ function App() {
   const { theme, toggleTheme } = useTheme()
   const { location, gpsStatus, requestGps, chooseLocation } = useLocation()
   const forecast = useForecast(location)
+  const stations = useAirStations()
+  // ค่าฝุ่นวัดจริงจากสถานีที่ใกล้พื้นที่ที่เลือกที่สุด (null = ไม่มีสถานีในระยะ → ใช้ค่าประมาณแทน)
+  const live = useMemo(
+    () => (location ? nearestStation(stations.stations, location.latitude, location.longitude) : null),
+    [location, stations.stations],
+  )
 
   const openSearch = useCallback(() => setSearchOpen(true), [])
   const closeSearch = useCallback(() => setSearchOpen(false), [])
@@ -41,7 +49,8 @@ function App() {
   )
 
   const needsData = page !== 'noburn'
-  const dataReady = Boolean(location) && forecast.status === 'ready'
+  // รอค่าฝุ่นวัดจริงด้วย ไม่งั้นตัวเลขจะเปลี่ยนจากค่าประมาณเป็นค่าจริงต่อหน้าผู้ใช้
+  const dataReady = Boolean(location) && forecast.status === 'ready' && stations.status !== 'loading'
 
   function renderPage() {
     if (page === 'noburn') return <NoBurnPage cropId={cropId} onCropChange={setCropId} />
@@ -66,14 +75,16 @@ function App() {
           />
         )
       case 'air':
-        return <AirQualityPage air={air} location={location} onNavigate={navigate} />
+        return (
+          <AirQualityPage air={air} live={live} stations={stations} location={location} onNavigate={navigate} />
+        )
       default:
-        return <HomePage weather={weather} air={air} />
+        return <HomePage weather={weather} air={air} live={live} stationsStatus={stations.status} />
     }
   }
 
   // เปลี่ยนหน้า (เลื่อนเข้าตามทิศของเมนู) หรือข้อมูลพร้อมแล้ว (ค่อยๆ ปรากฏ) → เนื้อหาเล่นท่าเข้าใหม่
-  const contentKey = `${page}-${needsData ? forecast.status : 'static'}-${location?.latitude ?? 'none'}`
+  const contentKey = `${page}-${needsData ? (dataReady ? 'ready' : 'waiting') : 'static'}-${location?.latitude ?? 'none'}`
 
   return (
     <div className="min-h-dvh pb-24 lg:pb-0">
@@ -111,7 +122,8 @@ function App() {
           {renderPage()}
         </div>
         <footer className="mt-10 border-t border-line pt-3 text-sm text-muted">
-          <p>ข้อมูลอากาศและค่าฝุ่นจาก Open-Meteo</p>
+          <p>ค่าฝุ่นวัดจริง: กรมควบคุมมลพิษ (Air4Thai)</p>
+          <p>พยากรณ์อากาศและค่าฝุ่นล่วงหน้า: Open-Meteo</p>
           <p>ขอบเขตจังหวัดและอำเภอ: กรมการปกครอง ผ่าน OpenGISData-Thailand (CC BY 4.0)</p>
         </footer>
       </main>

@@ -1,5 +1,6 @@
 import { Droplets, Thermometer, Umbrella, Wind } from 'lucide-react'
 import PM25Gauge from '../components/PM25Gauge.jsx'
+import PmSource from '../components/PmSource.jsx'
 import SkyScene from '../components/SkyScene.jsx'
 import WeatherStat from '../components/WeatherStat.jsx'
 import { buildHomeAdvice } from '../logic/adviceText.js'
@@ -13,9 +14,10 @@ import { describeWeather } from '../logic/weatherCode.js'
  * หน้าหลัก — วันนี้ควรทำอะไรดี?
  * ทั้งหน้าคือฉากท้องฟ้าของวันนี้: คำแนะนำตัวใหญ่ทางซ้าย การ์ดกระจกสภาพอากาศทางขวา (มือถือเรียงลงมา)
  */
-export default function HomePage({ weather, air }) {
+export default function HomePage({ weather, air, live, stationsStatus }) {
   const today = weather.daily[0]
-  const pmValue = air.avg24h.pm25
+  // ค่าวัดจริงจากสถานีใกล้ที่สุดก่อน ถ้าไม่มีสถานีในระยะค่อยใช้ค่าประมาณจากแบบจำลอง
+  const pmValue = live ? live.station.pm25 : air.avg24h.pm25
   const pmLevel = getPm25Level(pmValue)
   const advice = buildHomeAdvice(weather.daily, pmLevel)
   const skyCode = weather.current.weatherCode ?? today.weatherCode
@@ -100,7 +102,9 @@ export default function HomePage({ weather, air }) {
             <div className="mt-1">
               <PM25Gauge value={pmValue} showBar={false} />
             </div>
-            <p className="mt-1.5 text-sm text-muted">ค่าประมาณจากแบบจำลองพยากรณ์</p>
+            <div className="mt-1.5">
+              <PmSource live={live} stationsStatus={stationsStatus} />
+            </div>
           </div>
         </section>
       </div>

@@ -1,5 +1,6 @@
 import { HeartPulse, Recycle } from 'lucide-react'
 import PM25Gauge from '../components/PM25Gauge.jsx'
+import PmSource from '../components/PmSource.jsx'
 import ThaiPmMap from '../components/ThaiPmMap.jsx'
 import { formatOneDecimal } from '../logic/format.js'
 import { PM25_LEVELS, PM25_UNIT, getPm25Level } from '../logic/pm25Level.js'
@@ -11,10 +12,12 @@ const SENSITIVE_GROUP = 'ผู้สูงอายุ เด็ก หญิ�
  * มือถือ: ค่าฝุ่น → แผนที่ → คำแนะนำ → ตาราง (เรียงด้วย order เพราะกล่องซ้ายใช้ display: contents)
  * คอมจอกว้าง: ข้อมูลทางซ้าย แผนที่ทางขวา (ค้างไว้ขณะเลื่อน)
  */
-export default function AirQualityPage({ air, location, onNavigate }) {
-  const value = air.avg24h.pm25
+export default function AirQualityPage({ air, live, stations, location, onNavigate }) {
+  // ค่าวัดจริงจากสถานีใกล้ที่สุดก่อน ถ้าไม่มีสถานีในระยะค่อยใช้ค่าประมาณจากแบบจำลอง
+  const value = live ? live.station.pm25 : air.avg24h.pm25
   const level = getPm25Level(value)
-  const pm10 = air.avg24h.pm10
+  const pm10 = live ? live.station.pm10 : air.avg24h.pm10
+  const pm10Missing = live ? 'สถานีนี้ไม่ได้วัด PM10' : 'ไม่มีข้อมูล'
 
   return (
     <div className="space-y-5">
@@ -30,10 +33,12 @@ export default function AirQualityPage({ air, location, onNavigate }) {
             <p className="mt-3 text-base text-ink">
               ฝุ่น PM10 (เฉลี่ย 24 ชม.):{' '}
               <span className="font-bold">
-                {pm10 === null ? 'ไม่มีข้อมูล' : `${formatOneDecimal(pm10)} ${PM25_UNIT}`}
+                {pm10 === null ? pm10Missing : `${formatOneDecimal(pm10)} ${PM25_UNIT}`}
               </span>
             </p>
-            <p className="mt-1 text-sm text-muted">ค่าประมาณจากแบบจำลองพยากรณ์</p>
+            <div className="mt-1">
+              <PmSource live={live} stationsStatus={stations.status} />
+            </div>
           </section>
 
           {level && (
@@ -100,7 +105,7 @@ export default function AirQualityPage({ air, location, onNavigate }) {
         </div>
 
         <div className="order-2 xl:sticky xl:top-20">
-          <ThaiPmMap highlightCode={location.provinceCode} />
+          <ThaiPmMap highlightCode={location.provinceCode} stations={stations} />
         </div>
       </div>
     </div>

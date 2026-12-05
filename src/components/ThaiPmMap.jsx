@@ -1,13 +1,12 @@
 import { ChevronDown, LoaderCircle, RefreshCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { fetchPm25Averages } from '../api/airQuality.js'
+import { useMemo, useState } from 'react'
+import { MAX_STATION_KM, nearestStation } from '../api/air4thai.js'
 import { AREAS } from '../data/thaiAreas.js'
 import SHAPES from '../data/thaiProvinceShapes.json'
 import { formatOneDecimal } from '../logic/format.js'
 import { PM25_MAP_GRADIENT, PM25_UNIT, getPm25Level, pm25MapColor } from '../logic/pm25Level.js'
+import PmSource from './PmSource.jsx'
 
-const REQUEST_TIMEOUT_MS = 15000
-const CACHE_MS = 30 * 60 * 1000
 // ป้ายเกณฑ์ใต้แถบสี อยู่ที่รอยต่อระหว่างระดับ (ทุก 20%)
 const LEGEND_TICKS = [
   { at: 20, label: '15' },
@@ -16,53 +15,24 @@ const LEGEND_TICKS = [
   { at: 80, label: '75' },
 ]
 
-// เก็บผลไว้ระหว่างสลับหน้า จะได้ไม่ขอข้อมูลใหม่ทุกครั้งที่กลับมา
-let cache = null
-
-/** แผนที่ค่าฝุ่น PM2.5 เฉลี่ย 24 ชม. รายจังหวัด — แตะจังหวัด หรือเลือกจากรายการ เพื่อดูค่า (ขอข้อมูลทั้ง 77 จังหวัดในครั้งเดียว) */
-export default function ThaiPmMap({ highlightCode }) {
-  const [state, setState] = useState(() =>
-    cache && Date.now() - cache.at < CACHE_MS ? { status: 'ready', values: cache.values } : { status: 'loading' },
-  )
-  const [reloadCount, setReloadCount] = useState(0)
+/**
+ * แผนที่ค่าฝุ่น PM2.5 เฉลี่ย 24 ชม. รายจังหวัด วัดจริงจากสถานีที่ใกล้ใจกลางจังหวัดที่สุด
+ * แตะจังหวัด หรือเลือกจากรายการ เพื่อดูค่า — จังหวัดที่ไม่มีสถานีในระยะเป็นสีเทา
+ * @param stations ผลจาก useAirStations (ดึงครั้งเดียวทั้งแอป อัปเดตเองทุก 10 นาที)
+ */
+export default function ThaiPmMap({ highlightCode, stations }) {
   const [selectedCode, setSelectedCode] = useState(highlightCode ?? AREAS[0].code)
 
-  const needsFetch = state.status === 'loading'
-  useEffect(() => {
-    if (!needsFetch) return undefined
-    let cancelled = false
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
-    fetchPm25Averages(AREAS, { signal: controller.signal })
-      .then((list) => {
-        if (cancelled) return
-        const values = new Map(AREAS.map((province, i) => [province.code, list[i]]))
-        cache = { at: Date.now(), values }
-        setState({ status: 'ready', values })
-      })
-      .catch((error) => {
-        if (cancelled) return
-        console.warn('ดึงค่าฝุ่นรายจังหวัดไม่สำเร็จ', error)
-        setState({ status: 'error' })
-      })
-      .finally(() => clearTimeout(timer))
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-      controller.abort()
-    }
-  }, [needsFetch, reloadCount])
-
-  const values = state.status === 'ready' ? state.values : null
-  const shownValue = values?.get(selectedCode) ?? null
+  const ready = stations.status === 'ready'
+  const nearestByProvince = useMemo(
+    () => new Map(AREAS.map((province) => [province.code, nearestStation(stations.stations, province.lat, province.lon)])),
+    [stations.stations],
+  )
+  const shown = nearestByProvince.get(selectedCode) ?? null
+  const shownValue = shown?.station.pm25 ?? null
   const shownLevel = getPm25Level(shownValue)
   const selectedShape = SHAPES.provinces.find((shape) => shape.code === selectedCode)
   const homeShape = SHAPES.provinces.find((shape) => shape.code === highlightCode)
-
-  function retry() {
-    setState({ status: 'loading' })
-    setReloadCount((count) => count + 1)
-  }
 
   return (
     <section aria-labelledby="pm-map-title" className="glass-card rounded-[1.75rem] p-4 lg:p-5">
@@ -95,9 +65,14 @@ export default function ThaiPmMap({ highlightCode }) {
           />
         </div>
         <div aria-live="polite">
-          <MapStatus status={state.status} value={shownValue} level={shownLevel} onRetry={retry} />
+          <MapStatus status={stations.status} value={shownValue} level={shownLevel} onRetry={stations.retry} />
         </div>
       </div>
+      {ready && shown && (
+        <div className="mt-1.5">
+          <PmSource live={shown} />
+        </div>
+      )}
 
       <div className="relative mx-auto mt-3 max-w-[23rem]">
         <svg
@@ -107,7 +82,7 @@ export default function ThaiPmMap({ highlightCode }) {
           aria-label="แผนที่ประเทศไทย ระบายสีตามค่าฝุ่น PM2.5 ของแต่ละจังหวัด"
         >
           {SHAPES.provinces.map((shape) => {
-            const color = values ? pm25MapColor(values.get(shape.code)) : null
+            const color = ready ? pm25MapColor(nearestByProvince.get(shape.code)?.station.pm25 ?? null) : null
             return (
               <path
                 key={shape.code}
@@ -166,8 +141,12 @@ export default function ThaiPmMap({ highlightCode }) {
           <span>มีผลกระทบ</span>
         </div>
       </div>
-      <p className="mt-2 text-sm text-muted">
-        ค่าประมาณจากแบบจำลองพยากรณ์ ณ ใจกลางจังหวัด ({PM25_UNIT}) ไม่ใช่ค่าจากสถานีตรวจวัด
+      <p className="mt-2 flex items-center gap-2 text-sm text-muted">
+        <span aria-hidden="true" className="size-3.5 shrink-0 rounded-sm border border-line bg-surface-2" />
+        สีเทา = ไม่มีสถานีวัดในระยะ {MAX_STATION_KM} กม. จากใจกลางจังหวัด
+      </p>
+      <p className="mt-1 text-sm text-muted">
+        ค่าเฉลี่ย 24 ชม. ({PM25_UNIT}) วัดจริงจากสถานีของกรมควบคุมมลพิษที่ใกล้ใจกลางจังหวัดที่สุด
       </p>
     </section>
   )
@@ -197,7 +176,7 @@ function MapStatus({ status, value, level, onRetry }) {
       </span>
     )
   }
-  if (!level) return <span className="text-base text-muted">ไม่มีข้อมูล</span>
+  if (!level) return <span className="text-base text-muted">ไม่มีสถานีวัดใกล้จังหวัดนี้</span>
   return (
     <span className="flex items-center gap-2">
       <span className="text-2xl font-semibold tracking-tight text-ink tabular-nums">{formatOneDecimal(value)}</span>

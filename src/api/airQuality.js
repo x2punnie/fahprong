@@ -76,35 +76,3 @@ export async function fetchAirQuality(latitude, longitude, { signal } = {}) {
     daily,
   }
 }
-
-/**
- * ค่าฝุ่น PM2.5 เฉลี่ย 24 ชม. ล่าสุด ของหลายจุดในการขอครั้งเดียว (ใช้กับแผนที่รายจังหวัด)
- * @param {Array<{lat:number, lon:number}>} points
- * @returns {Promise<Array<number|null>>} เรียงตามลำดับของ points
- */
-export async function fetchPm25Averages(points, { signal } = {}) {
-  const params = new URLSearchParams({
-    latitude: points.map((point) => point.lat.toFixed(2)).join(','),
-    longitude: points.map((point) => point.lon.toFixed(2)).join(','),
-    timezone: 'Asia/Bangkok',
-    past_days: '1',
-    forecast_days: '1',
-    current: 'pm2_5',
-    hourly: 'pm2_5',
-  })
-
-  const response = await fetch(`${AIR_QUALITY_URL}?${params}`, { signal })
-  if (!response.ok) throw new Error(`Air Quality API HTTP ${response.status}`)
-  const data = await response.json()
-  // ขอหลายจุด → API ตอบเป็นรายการ เรียงตามลำดับที่ขอ
-  const list = Array.isArray(data) ? data : [data]
-  if (list.length !== points.length) throw new Error('Air Quality API: จำนวนจุดไม่ตรงกับที่ขอ')
-
-  return list.map((item) => {
-    const times = item.hourly?.time
-    const nowTime = item.current?.time
-    if (!times?.length || !nowTime) return null
-    const nowIndex = latestHourIndex(times, nowTime)
-    return nowIndex < 0 ? null : last24hAverage(item.hourly.pm2_5, nowIndex)
-  })
-}
