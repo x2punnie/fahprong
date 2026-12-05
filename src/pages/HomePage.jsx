@@ -14,10 +14,10 @@ import { describeWeather } from '../logic/weatherCode.js'
  * หน้าหลัก — วันนี้ควรทำอะไรดี?
  * ทั้งหน้าคือฉากท้องฟ้าของวันนี้: คำแนะนำตัวใหญ่ทางซ้าย การ์ดกระจกสภาพอากาศทางขวา (มือถือเรียงลงมา)
  */
-export default function HomePage({ weather, air, live, stationsStatus }) {
+/** @param pm { reading (ผลของ pickPmReading), refreshFailed, onRetry } */
+export default function HomePage({ weather, pm }) {
   const today = weather.daily[0]
-  // ค่าวัดจริงจากสถานีใกล้ที่สุดก่อน ถ้าไม่มีสถานีในระยะค่อยใช้ค่าประมาณจากแบบจำลอง
-  const pmValue = live ? live.station.pm25 : air.avg24h.pm25
+  const pmValue = pm.reading.pm25
   const pmLevel = getPm25Level(pmValue)
   const advice = buildHomeAdvice(weather.daily, pmLevel)
   const skyCode = weather.current.weatherCode ?? today.weatherCode
@@ -103,7 +103,7 @@ export default function HomePage({ weather, air, live, stationsStatus }) {
               <PM25Gauge value={pmValue} showBar={false} />
             </div>
             <div className="mt-1.5">
-              <PmSource live={live} stationsStatus={stationsStatus} />
+              <PmSource reading={pm.reading} refreshFailed={pm.refreshFailed} onRetry={pm.onRetry} />
             </div>
           </div>
         </section>

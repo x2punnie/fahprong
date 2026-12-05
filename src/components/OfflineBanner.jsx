@@ -1,11 +1,17 @@
 import { CloudOff, RefreshCw } from 'lucide-react'
 
-/** แจ้งเตือนเมื่อกำลังแสดง "ข้อมูลตัวอย่าง" แทนข้อมูลจริง */
-export default function OfflineBanner({ usingMock, onRetry }) {
-  if (!usingMock.weather && !usingMock.air) return null
+/**
+ * แจ้งเตือนเมื่อโหลดข้อมูลไม่สำเร็จ
+ * - สภาพอากาศ: แสดง "ข้อมูลตัวอย่าง" แทน (บอกชัดว่าไม่ใช่ข้อมูลจริง)
+ * - ค่าฝุ่น: ไม่แสดงตัวเลขเลย (ไม่ใช้ค่าตัวอย่าง เพราะคนอาจเชื่อว่าเป็นค่าจริง)
+ */
+export default function OfflineBanner({ weatherMock, pmMissing, onRetry }) {
+  if (!weatherMock && !pmMissing) return null
 
-  const parts = [usingMock.weather && 'สภาพอากาศ', usingMock.air && 'ค่าฝุ่น'].filter(Boolean)
-  const message = `เชื่อมต่อข้อมูล${parts.join('และ')}ไม่ได้ ตอนนี้แสดงข้อมูลตัวอย่าง (ไม่ใช่ข้อมูลจริง)`
+  const messages = [
+    weatherMock && 'เชื่อมต่อข้อมูลสภาพอากาศไม่ได้ ตอนนี้แสดงข้อมูลตัวอย่าง (ไม่ใช่ข้อมูลจริง)',
+    pmMissing && 'โหลดค่าฝุ่นไม่สำเร็จ ตอนนี้ยังไม่มีค่าฝุ่นของพื้นที่นี้',
+  ].filter(Boolean)
 
   return (
     <div
@@ -14,7 +20,7 @@ export default function OfflineBanner({ usingMock, onRetry }) {
     >
       <p className="flex gap-2 text-base font-semibold text-watch-ink">
         <CloudOff aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-        <span>{message}</span>
+        <span>{messages.join(' และ')}</span>
       </p>
       <button
         type="button"

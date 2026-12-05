@@ -20,9 +20,6 @@ const SAMPLE_DAYS = [
   [1, 32, 19, 10, 0, 58],
 ]
 
-// ค่าฝุ่นรายวัน (มีแค่ 5 วันแรก เหมือนข้อมูลจริงที่พยากรณ์ฝุ่นได้ไม่กี่วัน)
-const SAMPLE_PM25_DAILY = [32.4, 28.1, 41.6, 36.2, 22.5]
-
 export function createMockWeather() {
   const today = todayInBangkok()
   return {
@@ -36,14 +33,5 @@ export function createMockWeather() {
       rainSum,
       humidity,
     })),
-  }
-}
-
-export function createMockAir() {
-  const today = todayInBangkok()
-  return {
-    current: { time: `${today}T09:00`, pm25: 30.2, pm10: 44.8 },
-    avg24h: { pm25: 32.4, pm10: 46.1 },
-    daily: SAMPLE_PM25_DAILY.map((pm25, i) => ({ date: addDays(today, i), pm25 })),
   }
 }

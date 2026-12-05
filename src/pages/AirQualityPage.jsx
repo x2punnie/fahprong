@@ -12,12 +12,12 @@ const SENSITIVE_GROUP = 'ผู้สูงอายุ เด็ก หญิ�
  * มือถือ: ค่าฝุ่น → แผนที่ → คำแนะนำ → ตาราง (เรียงด้วย order เพราะกล่องซ้ายใช้ display: contents)
  * คอมจอกว้าง: ข้อมูลทางซ้าย แผนที่ทางขวา (ค้างไว้ขณะเลื่อน)
  */
-export default function AirQualityPage({ air, live, stations, location, onNavigate }) {
-  // ค่าวัดจริงจากสถานีใกล้ที่สุดก่อน ถ้าไม่มีสถานีในระยะค่อยใช้ค่าประมาณจากแบบจำลอง
-  const value = live ? live.station.pm25 : air.avg24h.pm25
+/** @param pm { reading (ผลของ pickPmReading), refreshFailed, onRetry } */
+export default function AirQualityPage({ pm, stations, location, onNavigate }) {
+  const value = pm.reading.pm25
   const level = getPm25Level(value)
-  const pm10 = live ? live.station.pm10 : air.avg24h.pm10
-  const pm10Missing = live ? 'สถานีนี้ไม่ได้วัด PM10' : 'ไม่มีข้อมูล'
+  const pm10 = pm.reading.pm10
+  const pm10Missing = pm.reading.kind === 'station' ? 'สถานีนี้ไม่ได้วัด PM10' : 'ไม่มีข้อมูล'
 
   return (
     <div className="space-y-5">
@@ -37,7 +37,7 @@ export default function AirQualityPage({ air, live, stations, location, onNaviga
               </span>
             </p>
             <div className="mt-1">
-              <PmSource live={live} stationsStatus={stations.status} />
+              <PmSource reading={pm.reading} refreshFailed={pm.refreshFailed} onRetry={pm.onRetry} />
             </div>
           </section>
 

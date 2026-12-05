@@ -5,6 +5,7 @@ import { AREAS } from '../data/thaiAreas.js'
 import SHAPES from '../data/thaiProvinceShapes.json'
 import { formatOneDecimal } from '../logic/format.js'
 import { PM25_MAP_GRADIENT, PM25_UNIT, getPm25Level, pm25MapColor } from '../logic/pm25Level.js'
+import { stationReading } from '../logic/pmReading.js'
 import PmSource from './PmSource.jsx'
 
 // ป้ายเกณฑ์ใต้แถบสี อยู่ที่รอยต่อระหว่างระดับ (ทุก 20%)
@@ -70,7 +71,7 @@ export default function ThaiPmMap({ highlightCode, stations }) {
       </div>
       {ready && shown && (
         <div className="mt-1.5">
-          <PmSource live={shown} />
+          <PmSource reading={stationReading(shown)} />
         </div>
       )}
 

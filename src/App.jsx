@@ -13,6 +13,7 @@ import { useForecast } from './hooks/useForecast.js'
 import { useLocation } from './hooks/useLocation.js'
 import { usePageNavigation } from './hooks/usePageNavigation.js'
 import { useTheme } from './hooks/useTheme.js'
+import { pickPmReading } from './logic/pmReading.js'
 import AirQualityPage from './pages/AirQualityPage.jsx'
 import CalendarPage from './pages/CalendarPage.jsx'
 import HarvestPlannerPage from './pages/HarvestPlannerPage.jsx'
@@ -48,6 +49,11 @@ function App() {
     [chooseLocation],
   )
 
+  function retryAll() {
+    forecast.reload()
+    if (stations.status === 'error') stations.retry()
+  }
+
   const needsData = page !== 'noburn'
   // รอค่าฝุ่นวัดจริงด้วย ไม่งั้นตัวเลขจะเปลี่ยนจากค่าประมาณเป็นค่าจริงต่อหน้าผู้ใช้
   const dataReady = Boolean(location) && forecast.status === 'ready' && stations.status !== 'loading'
@@ -58,6 +64,14 @@ function App() {
     if (!dataReady) return <LoadingData />
 
     const { weather, air } = forecast
+    // ค่าฝุ่นที่แสดงของพื้นที่นี้ + แจ้งเตือนถ้าแหล่งที่ใช้อยู่ดึงรอบล่าสุดไม่สำเร็จ
+    const reading = pickPmReading({ live, air, stationsStatus: stations.status })
+    const fromStation = reading.kind === 'station'
+    const pm = {
+      reading,
+      refreshFailed: fromStation ? stations.refreshFailed : reading.kind === 'estimate' && forecast.airRefreshFailed,
+      onRetry: fromStation ? stations.retry : forecast.retryAir,
+    }
     switch (page) {
       case 'calendar':
         return <CalendarPage weather={weather} air={air} />
@@ -75,11 +89,9 @@ function App() {
           />
         )
       case 'air':
-        return (
-          <AirQualityPage air={air} live={live} stations={stations} location={location} onNavigate={navigate} />
-        )
+        return <AirQualityPage pm={pm} stations={stations} location={location} onNavigate={navigate} />
       default:
-        return <HomePage weather={weather} air={air} live={live} stationsStatus={stations.status} />
+        return <HomePage weather={weather} pm={pm} />
     }
   }
 
@@ -111,7 +123,14 @@ function App() {
       />
 
       <main className={`${CONTENT_WIDTH} py-4 lg:py-7`}>
-        {needsData && dataReady && <OfflineBanner usingMock={forecast.usingMock} onRetry={forecast.reload} />}
+        {needsData && dataReady && (
+          <OfflineBanner
+            weatherMock={forecast.usingMock.weather}
+            // ไม่มีค่าฝุ่นให้แสดงเพราะโหลดไม่สำเร็จ (ไม่มีสถานีวัดในระยะ และค่าประมาณก็โหลดไม่ได้)
+            pmMissing={forecast.airFailed && !live}
+            onRetry={retryAll}
+          />
+        )}
         <div
           key={contentKey}
           ref={routeRef}

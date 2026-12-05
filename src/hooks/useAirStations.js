@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { fetchStations } from '../api/air4thai.js'
 
-const REFRESH_MS = 10 * 60 * 1000
+const REFRESH_MS = 15 * 60 * 1000
 const REQUEST_TIMEOUT_MS = 12000
 
 /**
- * ค่าฝุ่นวัดจริงของทุกสถานี — โหลดตอนเปิดแอป แล้วดึงใหม่ทุก 10 นาทีระหว่างที่เปิดค้างไว้
- * ดึงรอบใหม่ไม่ได้ → ใช้ชุดเดิมต่อ (หน้าจอบอกเวลาที่วัดไว้อยู่แล้ว)
- * @returns {{ status: 'loading'|'ready'|'error', stations: Array, retry: () => void }}
+ * ค่าฝุ่นวัดจริงของทุกสถานี — โหลดตอนเปิดแอป แล้วดึงใหม่ทุก 15 นาทีระหว่างที่เปิดค้างไว้
+ * ดึงรอบใหม่ไม่ได้ → ใช้ชุดเดิมต่อ และบอกผ่าน refreshFailed (หน้าจอแจ้งผู้ใช้ว่ากำลังเห็นค่าเมื่อไร)
+ * @returns {{ status: 'loading'|'ready'|'error', stations: Array, refreshFailed: boolean, retry: () => void }}
  */
 export function useAirStations() {
-  const [state, setState] = useState({ status: 'loading', stations: [] })
+  const [state, setState] = useState({ status: 'loading', stations: [], refreshFailed: false })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -24,12 +24,16 @@ export function useAirStations() {
       const timer = setTimeout(() => current.abort(), REQUEST_TIMEOUT_MS)
       fetchStations({ signal: current.signal })
         .then((stations) => {
-          if (!cancelled) setState({ status: 'ready', stations })
+          if (!cancelled) setState({ status: 'ready', stations, refreshFailed: false })
         })
         .catch((error) => {
           if (cancelled) return
           console.warn('ดึงค่าฝุ่นจาก Air4Thai ไม่สำเร็จ', error)
-          setState((previous) => (previous.stations.length ? previous : { status: 'error', stations: [] }))
+          setState((previous) =>
+            previous.stations.length
+              ? { ...previous, refreshFailed: true }
+              : { status: 'error', stations: [], refreshFailed: false },
+          )
         })
         .finally(() => clearTimeout(timer))
     }
@@ -43,8 +47,11 @@ export function useAirStations() {
     }
   }, [attempt])
 
+  // ลองใหม่ทันที — ถ้ายังมีข้อมูลชุดเดิม ให้แสดงต่อระหว่างรอ (ไม่ขึ้นหน้าโหลดทั้งหน้า)
   const retry = useCallback(() => {
-    setState({ status: 'loading', stations: [] })
+    setState((previous) =>
+      previous.stations.length ? previous : { status: 'loading', stations: [], refreshFailed: false },
+    )
     setAttempt((count) => count + 1)
   }, [])
 
