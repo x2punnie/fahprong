@@ -1,9 +1,13 @@
-import { ChevronDown, LoaderCircle, RefreshCw } from 'lucide-react'
+import { ChevronDown, Flame, LoaderCircle, RefreshCw } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { MAX_STATION_KM, nearestStation } from '../api/air4thai.js'
+import { fetchHotspots } from '../api/hotspots.js'
 import { AREAS } from '../data/thaiAreas.js'
 import SHAPES from '../data/thaiProvinceShapes.json'
+import { useBackendData } from '../hooks/useBackendData.js'
+import { shortDateTime } from '../logic/dates.js'
 import { formatOneDecimal } from '../logic/format.js'
+import { groupByTime, placeHotspots } from '../logic/hotspotMap.js'
 import { PM25_MAP_GRADIENT, PM25_UNIT, getPm25Level, pm25MapColor } from '../logic/pm25Level.js'
 import { stationReading } from '../logic/pmReading.js'
 import PmSource from './PmSource.jsx'
@@ -34,6 +38,13 @@ export default function ThaiPmMap({ highlightCode, stations }) {
   const shownLevel = getPm25Level(shownValue)
   const selectedShape = SHAPES.provinces.find((shape) => shape.code === selectedCode)
   const homeShape = SHAPES.provinces.find((shape) => shape.code === highlightCode)
+
+  // จุดความร้อนจากดาวเทียม — ข้อมูลประกอบ แยกจากค่าฝุ่น (โหลดไม่ได้ก็ไม่กระทบแผนที่ค่าฝุ่น)
+  const hotspots = useBackendData(fetchHotspots)
+  const [showHotspots, setShowHotspots] = useState(true)
+  const placedHotspots = useMemo(() => (hotspots.data ? placeHotspots(hotspots.data.hotspots) : []), [hotspots.data])
+  const selectedHotspots = placedHotspots.filter((spot) => spot.code === selectedCode)
+  const selectedName = AREAS.find((province) => province.code === selectedCode)?.name ?? ''
 
   return (
     <section aria-labelledby="pm-map-title" className="glass-card rounded-[1.75rem] p-4 lg:p-5">
@@ -101,6 +112,19 @@ export default function ThaiPmMap({ highlightCode, stations }) {
               />
             )
           })}
+          {showHotspots &&
+            placedHotspots.map((spot, i) => (
+              <circle
+                key={`${spot.time}-${i}`}
+                cx={spot.x}
+                cy={spot.y}
+                r={3}
+                fill="#b91c1c"
+                stroke="#ffffff"
+                strokeWidth={1}
+                pointerEvents="none"
+              />
+            ))}
           {/* เส้นขอบจังหวัดที่เลือก วาดทับด้านบนสุดให้เห็นชัด */}
           {selectedShape && (
             <path
@@ -127,6 +151,14 @@ export default function ThaiPmMap({ highlightCode, stations }) {
           </p>
         )}
       </div>
+
+      <HotspotInfo
+        hotspots={hotspots}
+        spots={selectedHotspots}
+        provinceName={selectedName}
+        show={showHotspots}
+        onToggle={() => setShowHotspots((value) => !value)}
+      />
 
       <div className="mt-3" aria-hidden="true">
         <div className="h-3 rounded-full" style={{ backgroundImage: PM25_MAP_GRADIENT }} />
@@ -185,5 +217,92 @@ function MapStatus({ status, value, level, onRetry }) {
         {level.label}
       </span>
     </span>
+  )
+}
+
+/**
+ * จุดความร้อนของจังหวัดที่เลือก — จำนวน เวลาที่ดาวเทียมตรวจพบ ที่มา และข้อควรรู้
+ * โหลดไม่ได้ = บอกว่าไม่มีข้อมูล (ไม่ใช่ "ไม่มีไฟ")
+ */
+function HotspotInfo({ hotspots, spots, provinceName, show, onToggle }) {
+  const ready = hotspots.status === 'ready'
+
+  return (
+    <section aria-labelledby="hotspot-title" className="mt-3 rounded-2xl bg-surface p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 id="hotspot-title" className="flex items-center gap-1.5 text-base font-bold text-ink">
+          <Flame aria-hidden="true" className="size-5 shrink-0 text-bad-line" />
+          จุดความร้อนใน{provinceName} (24 ชม.ล่าสุด)
+        </h4>
+        {ready && (
+          <button
+            type="button"
+            onClick={onToggle}
+            className="min-h-11 rounded-full border border-line-strong bg-surface px-3.5 text-sm font-bold text-ink hover:bg-surface-2"
+          >
+            {show ? 'ซ่อนจุดบนแผนที่' : 'แสดงจุดบนแผนที่'}
+          </button>
+        )}
+      </div>
+
+      <div aria-live="polite" className="mt-1.5 text-base text-ink">
+        <HotspotStatus hotspots={hotspots} spots={spots} />
+      </div>
+
+      {ready && (
+        <p className="mt-2 flex items-start gap-2 text-sm text-muted">
+          <span aria-hidden="true" className="mt-1 size-3 shrink-0 rounded-full border border-white bg-[#b91c1c]" />
+          <span>
+            จุดสีแดงบนแผนที่ = ตำแหน่งที่ตรวจพบ · ที่มา: NASA FIRMS ดาวเทียม VIIRS ({hotspots.data.satellites.join(', ')})
+            ข้อมูลอัปเดต {shortDateTime(hotspots.data.updatedAt)}
+          </span>
+        </p>
+      )}
+      <p className="mt-1 text-sm text-muted">
+        จุดความร้อน คือตำแหน่งที่ดาวเทียมตรวจพบความร้อนสูงผิดปกติ อาจเป็นไฟป่า การเผาในที่โล่ง หรือแหล่งความร้อนอื่น
+        ใช้ดูประกอบเท่านั้น ไม่ได้บอกว่าใครเผา และไม่ได้บอกว่าเป็นต้นเหตุของค่าฝุ่นในจังหวัดนี้
+      </p>
+    </section>
+  )
+}
+
+function HotspotStatus({ hotspots, spots }) {
+  if (hotspots.status === 'loading') {
+    return (
+      <span className="flex items-center gap-2 text-muted">
+        <LoaderCircle aria-hidden="true" className="size-5 animate-spin text-accent" />
+        กำลังโหลดจุดความร้อน...
+      </span>
+    )
+  }
+  if (hotspots.status === 'error') {
+    return (
+      <span className="flex flex-wrap items-center gap-2 text-bad-ink">
+        โหลดข้อมูลจุดความร้อนไม่ได้ ตอนนี้จึงบอกไม่ได้ว่ามีจุดความร้อนหรือไม่
+        <button
+          type="button"
+          onClick={hotspots.retry}
+          className="flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3.5 font-bold text-ink hover:bg-surface-2"
+        >
+          <RefreshCw aria-hidden="true" className="size-4" />
+          ลองใหม่
+        </button>
+      </span>
+    )
+  }
+  if (!spots.length) {
+    return <span>ดาวเทียมไม่พบจุดความร้อนในจังหวัดนี้ (ถ้ามีเมฆมากหรือไฟมีขนาดเล็ก ดาวเทียมอาจตรวจไม่พบ)</span>
+  }
+  return (
+    <>
+      <p className="font-bold">ดาวเทียมตรวจพบ {spots.length} จุด</p>
+      <ul className="mt-0.5 text-base text-ink tabular-nums">
+        {groupByTime(spots).map(({ time, count }) => (
+          <li key={time}>
+            {shortDateTime(time)} · {count} จุด
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }

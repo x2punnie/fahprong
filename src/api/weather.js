@@ -12,7 +12,8 @@ const DAILY_VARIABLES = [
 
 /**
  * @returns {Promise<{
- *   current: { time: string|null, temperature: number|null, humidity: number|null, weatherCode: number|null },
+ *   current: { time: string|null, temperature: number|null, humidity: number|null, weatherCode: number|null,
+ *              windSpeed: number|null, windDirection: number|null },  (ลม: กม./ชม., ทิศที่ลมพัดมา องศา — ค่าจากแบบจำลอง)
  *   daily: Array<{ date: string, weatherCode: number, tempMax: number, tempMin: number,
  *                  rainChance: number, rainSum: number, humidity: number }>
  * }>}
@@ -24,7 +25,7 @@ export async function fetchWeather(latitude, longitude, { signal } = {}) {
     longitude: longitude.toFixed(2),
     timezone: 'Asia/Bangkok',
     forecast_days: '14',
-    current: 'temperature_2m,relative_humidity_2m,weather_code',
+    current: 'temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m',
     daily: DAILY_VARIABLES.join(','),
   })
 
@@ -41,6 +42,8 @@ export async function fetchWeather(latitude, longitude, { signal } = {}) {
       temperature: data.current?.temperature_2m ?? null,
       humidity: data.current?.relative_humidity_2m ?? null,
       weatherCode: data.current?.weather_code ?? null,
+      windSpeed: data.current?.wind_speed_10m ?? null,
+      windDirection: data.current?.wind_direction_10m ?? null,
     },
     daily: daily.time.map((date, i) => ({
       date,

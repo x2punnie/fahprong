@@ -1,6 +1,7 @@
 import { ListFilter, LoaderCircle, MapPin } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { nearestStation } from './api/air4thai.js'
+import { fetchWindStations } from './api/tmdWind.js'
 import BottomNav from './components/BottomNav.jsx'
 import BrandMark from './components/BrandMark.jsx'
 import { CONTENT_WIDTH } from './components/layout.js'
@@ -9,11 +10,13 @@ import OfflineBanner from './components/OfflineBanner.jsx'
 import ThemeToggle from './components/ThemeToggle.jsx'
 import TopNav from './components/TopNav.jsx'
 import { useAirStations } from './hooks/useAirStations.js'
+import { useBackendData } from './hooks/useBackendData.js'
 import { useForecast } from './hooks/useForecast.js'
 import { useLocation } from './hooks/useLocation.js'
 import { usePageNavigation } from './hooks/usePageNavigation.js'
 import { useTheme } from './hooks/useTheme.js'
 import { pickPmReading } from './logic/pmReading.js'
+import { pickWindReading } from './logic/windReading.js'
 import AirQualityPage from './pages/AirQualityPage.jsx'
 import CalendarPage from './pages/CalendarPage.jsx'
 import HarvestPlannerPage from './pages/HarvestPlannerPage.jsx'
@@ -33,6 +36,12 @@ function App() {
   const live = useMemo(
     () => (location ? nearestStation(stations.stations, location.latitude, location.longitude) : null),
     [location, stations.stations],
+  )
+  // ลมวัดจริงจากสถานีกรมอุตุฯ ที่ใกล้ที่สุด (null = ไม่มีสถานีในระยะ → ใช้ค่าจากแบบจำลองแทน)
+  const windStations = useBackendData(fetchWindStations)
+  const liveWind = useMemo(
+    () => (location && windStations.data ? nearestStation(windStations.data, location.latitude, location.longitude) : null),
+    [location, windStations.data],
   )
 
   const openSearch = useCallback(() => setSearchOpen(true), [])
@@ -91,7 +100,13 @@ function App() {
       case 'air':
         return <AirQualityPage pm={pm} stations={stations} location={location} onNavigate={navigate} />
       default:
-        return <HomePage weather={weather} pm={pm} />
+        return (
+          <HomePage
+            weather={weather}
+            pm={pm}
+            wind={pickWindReading({ live: liveWind, current: weather.current, stationsStatus: windStations.status })}
+          />
+        )
     }
   }
 
@@ -143,6 +158,8 @@ function App() {
         <footer className="mt-10 border-t border-line pt-3 text-sm text-muted">
           <p>ค่าฝุ่นวัดจริง: กรมควบคุมมลพิษ (Air4Thai)</p>
           <p>พยากรณ์อากาศและค่าฝุ่นล่วงหน้า: Open-Meteo</p>
+          <p>ลมวัดจริง: กรมอุตุนิยมวิทยา</p>
+          <p>จุดความร้อน: NASA FIRMS (ดาวเทียม VIIRS)</p>
           <p>ขอบเขตจังหวัดและอำเภอ: กรมการปกครอง ผ่าน OpenGISData-Thailand (CC BY 4.0)</p>
         </footer>
       </main>

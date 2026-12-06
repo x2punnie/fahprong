@@ -1,4 +1,5 @@
 import { Droplets, Thermometer, Umbrella, Wind } from 'lucide-react'
+import { MAX_STATION_KM } from '../api/air4thai.js'
 import PM25Gauge from '../components/PM25Gauge.jsx'
 import PmSource from '../components/PmSource.jsx'
 import SkyScene from '../components/SkyScene.jsx'
@@ -9,13 +10,17 @@ import { DAY_STATUS } from '../logic/dayStatus.js'
 import { formatInt, formatOneDecimal } from '../logic/format.js'
 import { getPm25Level } from '../logic/pm25Level.js'
 import { describeWeather } from '../logic/weatherCode.js'
+import { compassName } from '../logic/windReading.js'
 
 /**
  * หน้าหลัก — วันนี้ควรทำอะไรดี?
  * ทั้งหน้าคือฉากท้องฟ้าของวันนี้: คำแนะนำตัวใหญ่ทางซ้าย การ์ดกระจกสภาพอากาศทางขวา (มือถือเรียงลงมา)
  */
-/** @param pm { reading (ผลของ pickPmReading), refreshFailed, onRetry } */
-export default function HomePage({ weather, pm }) {
+/**
+ * @param pm { reading (ผลของ pickPmReading), refreshFailed, onRetry }
+ * @param wind ผลของ pickWindReading
+ */
+export default function HomePage({ weather, pm, wind }) {
   const today = weather.daily[0]
   const pmValue = pm.reading.pm25
   const pmLevel = getPm25Level(pmValue)
@@ -92,6 +97,9 @@ export default function HomePage({ weather, pm }) {
             />
             <WeatherStat icon={Droplets} label="ความชื้น" value={formatInt(weather.current.humidity)} unit="%" />
             <WeatherStat icon={sky.Icon} label="ท้องฟ้า" value={<span className="text-xl">{sky.text}</span>} />
+            <div className="col-span-2">
+              <WeatherStat icon={Wind} label="ลม" {...windStat(wind)} />
+            </div>
           </div>
 
           <div className="mt-2 rounded-2xl bg-surface p-3">
@@ -110,4 +118,27 @@ export default function HomePage({ weather, pm }) {
       </div>
     </SkyScene>
   )
+}
+
+/** ช่องลม: ความเร็ว + ทิศที่ลมพัดมา + บอกว่าวัดจริงที่สถานีไหน หรือเป็นค่าจากแบบจำลอง พร้อมเวลา */
+function windStat(wind) {
+  const text = (value) => <span className="text-xl">{value}</span>
+  if (wind.kind === 'loading') return { value: text('กำลังโหลด...') }
+  if (wind.kind === 'none') return { value: text('ไม่มีข้อมูล'), sub: 'โหลดข้อมูลลมไม่ได้' }
+
+  const calm = wind.speed < 1
+  const direction = !calm && wind.direction != null ? `พัดมาจากทิศ${compassName(wind.direction)} · ` : ''
+  let source
+  if (wind.kind === 'station') {
+    const distance = wind.km < 1 ? 'ไม่ถึง 1' : Math.round(wind.km)
+    source = `วัดจริงที่สถานี${wind.station.name} (กรมอุตุนิยมวิทยา) ห่าง ${distance} กม. เวลา ${wind.time} น.`
+  } else {
+    const reason =
+      wind.reason === 'offline' ? 'เชื่อมต่อสถานีกรมอุตุนิยมวิทยาไม่ได้' : `ไม่มีสถานีกรมอุตุนิยมวิทยาในระยะ ${MAX_STATION_KM} กม.`
+    const time = wind.time ? ` เวลา ${wind.time} น.` : ''
+    source = `ค่าพยากรณ์จากแบบจำลอง (Open-Meteo)${time} ไม่ใช่ค่าวัดจริง (${reason})`
+  }
+  return calm
+    ? { value: text('ลมสงบ'), sub: source }
+    : { value: formatInt(wind.speed), unit: 'กม./ชม.', sub: `${direction}${source}` }
 }

@@ -10,6 +10,19 @@ const isoDateInBangkok = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 })
 
+const dateTimeInBangkok = new Intl.DateTimeFormat('th-TH', {
+  timeZone: 'Asia/Bangkok',
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+/** เวลาใดๆ (ISO) → '5 ธ.ค. 13:48 น.' ตามเวลาประเทศไทย */
+export function shortDateTime(time) {
+  return `${dateTimeInBangkok.format(new Date(time))} น.`
+}
+
 function toLocalDate(isoDate) {
   const [year, month, day] = isoDate.split('-').map(Number)
   return new Date(year, month - 1, day)

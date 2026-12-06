@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# key / รหัสลับ — เก็บไว้ในเครื่องหรือใน Vercel เท่านั้น ห้ามขึ้น Git
+.env
+.env.*

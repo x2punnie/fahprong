@@ -33,7 +33,8 @@ export default function NoBurnPage({ cropId, onCropChange }) {
               <Lightbulb aria-hidden="true" className="size-6 shrink-0" />
               เคล็ดลับสำหรับ{crop.name}
             </h3>
-            <p className="mt-1.5 text-lg text-ink">{tip}</p>
+            <p className="mt-1.5 text-lg text-ink">{tip.text}</p>
+            <Sources sources={tip.sources} />
           </section>
         </div>
 
@@ -106,9 +107,27 @@ function MethodCard({ method, recommended, defaultOpen }) {
                 </li>
               ))}
             </ol>
+            <Sources sources={method.sources} />
           </div>
         </div>
       </div>
     </li>
+  )
+}
+
+/** ที่มาของคำแนะนำ — ลิงก์ไปเอกสารต้นฉบับของหน่วยงาน */
+function Sources({ sources }) {
+  return (
+    <p className="mt-3 text-base text-muted">
+      ที่มา:{' '}
+      {sources.map((source, i) => (
+        <span key={source.url}>
+          {i > 0 && ' · '}
+          <a href={source.url} target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
+            {source.name}
+          </a>
+        </span>
+      ))}
+    </p>
   )
 }
